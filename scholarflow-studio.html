@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>ScholarFlow Studio — Đề án nghiên cứu và ghi chú học tập</title>
+<style>
+:root{--bg:#f6f7fb;--surface:#fff;--surface-2:#f1f5f9;--text:#0f172a;--muted:#5b6b82;--border:#e2e8f0;--primary:#2563eb;--ok:#16a34a;--danger:#dc2626;color-scheme:light}
+[data-theme="dark"]{--bg:#0b1120;--surface:#111827;--surface-2:#1e293b;--text:#f8fafc;--muted:#94a3b8;--border:#283548;--primary:#3b82f6;--danger:#f87171;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:8px 12px;max-width:100%}
+button{cursor:pointer;font-weight:600}
+button:disabled,fieldset:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.primary,.tab.active{background:var(--primary);color:#fff;border-color:transparent}
+.danger{color:var(--danger)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between;margin-bottom:12px}
+.end{justify-content:flex-end;margin-top:12px}
+.badge,.meta{font-size:12px;color:var(--muted)}
+.meta{display:flex;justify-content:space-between;gap:8px}
+main{max-width:1200px;margin:18px auto;padding:0 16px 220px}
+.grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.list{max-height:35vh!important}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:65vh;overflow:auto}
+.item{text-align:left;width:100%;background:var(--surface-2);overflow-wrap:anywhere;flex-shrink:0}
+.item.active{border-color:var(--primary)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+label.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:13px;font-weight:600;flex:1;min-width:140px}
+.field>*{font-weight:400;font-size:16px}
+.editor{min-height:260px;resize:vertical;font-family:ui-monospace,Menlo,monospace!important}
+.progress{height:8px;background:var(--surface-2);border-radius:9px;overflow:hidden;margin-bottom:10px}
+.progress div{height:100%;background:var(--ok)}
+.check{display:flex;gap:8px;align-items:center;margin:6px 0}
+.check label{flex:1;display:flex;gap:8px}
+.done{text-decoration:line-through;color:var(--muted)}
+.auth{max-width:440px;margin:48px auto;text-align:center}
+#mini{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;width:270px;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px #0003}
+#handle{padding:8px 12px;cursor:grab;touch-action:none;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px}
+#miniBody{padding:10px 12px}
+#mini.collapsed #miniBody{display:none}
+dialog{border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);width:calc(100% - 24px);max-width:600px}
+dialog::backdrop{background:#0f172a8c}
+dialog textarea{width:100%;font-family:monospace}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:60;background:#0f172a;color:#fff;padding:9px 14px;border-radius:12px;font-size:13px;width:max-content;max-width:90%}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><strong>ScholarFlow Studio</strong><span id="sync" class="badge">Cục bộ</span></div>
+  <div class="row">
+    <span id="userLabel" class="badge">Chưa đăng nhập</span>
+    <button id="btnCfg">Cấu hình Firebase</button>
+    <button id="btnHistory" data-auth disabled>Lịch sử lưu</button>
+    <button id="btnExport" data-auth disabled>Xuất JSON</button>
+    <button id="btnTheme">Sáng/Tối</button>
+    <button id="btnLogout" class="danger" hidden>Đăng xuất</button>
+  </div>
+</header>
+<main>
+  <section id="auth" class="card auth">
+    <h2>Đăng nhập ScholarFlow</h2>
+    <p>Đăng nhập Google để đồng bộ đám mây, hoặc dùng chế độ Cục bộ để lưu trên trình duyệt này.</p>
+    <div class="row" style="justify-content:center"><button id="btnGoogle" class="primary">Đăng nhập bằng Google</button><button id="btnDemo">Dùng chế độ Cục bộ</button></div>
+  </section>
+  <section id="app" hidden>
+    <div class="row between">
+      <div class="row"><button class="tab active" data-tab="proposals">Đề án nghiên cứu</button><button class="tab" data-tab="notes">Ghi chú học tập</button></div>
+      <div class="row"><input id="search" type="search" placeholder="Tìm tiêu đề, môn, nội dung" aria-label="Tìm kiếm"><button id="btnNew" class="primary">Tạo mới</button></div>
+    </div>
+    <div class="grid">
+      <aside class="card"><div class="meta"><strong id="listTitle"></strong><span id="count"></span></div><div id="list" class="list"></div></aside>
+      <section class="card"><fieldset id="form">
+        <div class="row end" style="margin:0 0 10px"><button id="btnCheckpoint">Lưu mốc lịch sử</button><button id="btnDelete" class="danger">Xoá</button></div>
+        <label class="field">Tiêu đề<input id="title"></label>
+        <div class="row"><label class="field">Môn học / Lĩnh vực<input id="subject"></label>
+          <label class="field">Quý<select id="quarter"><option value="Q1-2027">Q1 - 2027</option><option value="Q2-2027">Q2 - 2027</option><option value="Q3-2027">Q3 - 2027</option><option value="Q4-2027">Q4 - 2027</option></select></label></div>
+        <div id="proposal">
+          <div class="row"><label class="field">Số từ hiện tại<input id="wordsCurrent" type="number" min="0"></label><label class="field">Mục tiêu số từ<input id="wordsTarget" type="number" min="1"></label></div>
+          <div class="progress"><div id="bar"></div></div>
+          <div id="milestones"></div>
+          <div class="row" style="margin:8px 0 12px"><input id="newMilestone" placeholder="Thêm mốc công việc" style="flex:1"><button id="btnMilestone">Thêm mốc</button></div>
+        </div>
+        <label class="field">Nội dung / Dàn ý (Markdown)<textarea id="body" class="editor"></textarea></label>
+        <div class="meta"><span id="stats"></span><span id="saveState"></span></div>
+      </fieldset></section>
+    </div>
+  </section>
+</main>
+<div id="mini" hidden>
+  <div id="handle"><span>Pomodoro và nháp</span><button id="btnMini">Thu gọn</button></div>
+  <div id="miniBody">
+    <div class="row between"><strong id="clock">25:00</strong><div class="row"><button id="btnPomo">Chạy</button><button id="btnReset">Đặt lại</button></div></div>
+    <textarea id="scratch" rows="3" style="width:100%" placeholder="Ghi chú nhanh"></textarea>
+  </div>
+</div>
+<dialog id="dlgCfg">
+  <h3>Cấu hình Firebase (tuỳ chọn)</h3>
+  <p>Dán <code>firebaseConfig</code> từ Firebase Console (đã bật Google Sign-In và Firestore).</p>
+  <textarea id="cfg" rows="8"></textarea>
+  <div class="row end"><button id="btnClearCfg" class="danger">Xoá cấu hình</button><button data-close>Đóng</button><button id="btnSaveCfg" class="primary">Lưu cấu hình</button></div>
+</dialog>
+<dialog id="dlgHistory"><h3>Lịch sử lưu</h3><div id="history"></div><div class="row end"><button data-close>Đóng</button></div></dialog>
+<dialog id="dlgExport"><h3>Xuất JSON</h3><textarea id="json" rows="12" readonly></textarea>
+  <div class="row end"><button id="btnDownload">Tải tệp</button><button id="btnCopy">Sao chép</button><button data-close>Đóng</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script type="module">
+const CFG='scholarflow_firebase_cfg_v1', THEME='scholarflow_theme_v1';
+const $=id=>document.getElementById(id);
+const uid=()=>crypto.randomUUID?.() ?? Date.now().toString(36)+Math.random().toString(36).slice(2);
+const clone=x=>JSON.parse(JSON.stringify(x));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const store={
+  get(k){try{return localStorage.getItem(k)}catch{return null}},
+  set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}}
+};
+let user=null, data=null, fb=null, demo=false, cloudReady=false, timer=null;
+let tab='proposals', selected=null;
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
+const seed=()=>({
+  proposals:[{id:uid(),title:'Đề án 2027: Đánh giá hiệu năng RAG trên tài liệu tiếng Việt',subject:'Khoa học dữ liệu',quarter:'Q1-2027',wordsCurrent:1450,wordsTarget:6000,milestones:[{text:'Tổng quan 25 bài báo',done:true},{text:'Xây dựng bộ câu hỏi đánh giá',done:false}],body:'## Câu hỏi nghiên cứu\nChunking ngữ nghĩa cải thiện Recall@5 đến mức nào?'}],
+  notes:[{id:uid(),title:'Ghi chú seminar Phương pháp nghiên cứu',subject:'Học tập',quarter:'Q1-2027',body:'- Tách biệt giả thuyết và kết quả thực nghiệm.\n- Lưu phiên bản prompt/dataset theo ngày.'}],
+  scratchpad:'',history:[],updatedAt:''
+});
+const clean=d=>({proposals:d.proposals||[],notes:d.notes||[],scratchpad:d.scratchpad||'',history:d.history||[],updatedAt:d.updatedAt||''});
+const key=id=>`scholarflow_data_${id}`;
+function loadLocal(id){try{const r=store.get(key(id));return r?clean(JSON.parse(r)):seed()}catch{return seed()}}
+const ref=id=>fb.doc(fb.db,'users',id,'studio','workspace');
+
+// Lưu cục bộ ngay; gom thay đổi trước khi ghi lên đám mây
+function persist(){
+  if(!user)return;
+  data.updatedAt=new Date().toISOString();
+  const ok=store.set(key(user.uid),JSON.stringify(data));
+  $('saveState').textContent=ok?'Đã lưu trên máy':'Không lưu được trên máy';
+  if(demo||!fb)return;
+  clearTimeout(timer);timer=setTimeout(flush,1200);
+}
+async function flush(){
+  clearTimeout(timer);timer=null;
+  if(!user||demo||!fb||!cloudReady)return;
+  const copy=clone(data);
+  // Một tài liệu Firestore tối đa khoảng 1 MB
+  while(copy.history.length&&new Blob([JSON.stringify(copy)]).size>900000)copy.history.pop();
+  try{await fb.setDoc(ref(user.uid),copy);$('sync').textContent='Đã đồng bộ đám mây'}
+  catch(e){console.error(e);$('sync').textContent='Lỗi đám mây (đã lưu trên máy)'}
+}
+addEventListener('pagehide',()=>{if(timer)flush()});
+
+function snapshot(label){
+  const {proposals,notes,scratchpad}=data;
+  data.history.unshift({id:uid(),label,at:new Date().toLocaleString('vi-VN'),snapshot:clone({proposals,notes,scratchpad})});
+  data.history.length=Math.min(data.history.length,25);
+}
+function show(on){
+  $('auth').hidden=on;$('app').hidden=$('mini').hidden=$('btnLogout').hidden=!on;
+  document.querySelectorAll('[data-auth]').forEach(b=>b.disabled=!on);
+  $('userLabel').textContent=on?user.name:'Chưa đăng nhập';
+  if(!on)return;
+  $('scratch').value=data.scratchpad;
+  selected=data[tab][0]?.id;render();
+}
+const current=()=>data[tab].find(x=>x.id===selected);
+function renderList(){
+  const q=$('search').value.trim().toLowerCase();
+  const items=data[tab].filter(x=>!q||[x.title,x.subject,x.body].join(' ').toLowerCase().includes(q));
+  $('listTitle').textContent=tab==='proposals'?'Đề án nghiên cứu':'Ghi chú học tập';
+  $('count').textContent=`${items.length} mục`;
+  $('list').innerHTML=items.map(x=>`<button class="item ${x.id===selected?'active':''}" data-id="${esc(x.id)}"><strong>${esc(x.title||'(Không tiêu đề)')}</strong><div class="meta"><span>${esc(x.subject||'Chung')}</span><span>${esc(x.quarter)}</span></div></button>`).join('')||'<p class="meta">Chưa có mục phù hợp. Bấm “Tạo mới” để thêm.</p>';
+}
+function stats(c){
+  const t=c?.body||'';
+  $('stats').textContent=`${t.trim()?t.trim().split(/\s+/).length:0} từ, ${t.length} ký tự`;
+  $('bar').style.width=Math.min(100,(c?.wordsCurrent||0)/(c?.wordsTarget||5000)*100)+'%';
+}
+function render(){
+  renderList();
+  const c=current();
+  $('form').disabled=!c;
+  $('proposal').hidden=tab!=='proposals'||!c;
+  for(const f of ['title','subject','body','wordsCurrent','wordsTarget'])$(f).value=c?.[f]??'';
+  $('quarter').value=c?.quarter||'Q1-2027';
+  $('milestones').innerHTML=(c?.milestones||[]).map((m,i)=>`<div class="check"><label class="${m.done?'done':''}"><input type="checkbox" data-m="${i}" ${m.done?'checked':''}>${esc(m.text)}</label><button data-del="${i}" aria-label="Xoá mốc">×</button></div>`).join('');
+  stats(c);
+}
+
+for(const f of ['title','subject','quarter','body','wordsCurrent','wordsTarget'])$(f).addEventListener('input',e=>{
+  const c=current();if(!c)return;
+  c[f]=e.target.type==='number'?Math.max(0,Number(e.target.value)||0):e.target.value;
+  stats(c);renderList();persist();
+});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));
+  tab=b.dataset.tab;selected=data[tab][0]?.id;render();
+});
+$('search').oninput=renderList;
+$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b){selected=b.dataset.id;render()}};
+$('btnNew').onclick=()=>{
+  const x={id:uid(),title:tab==='proposals'?'Đề án mới':'Ghi chú mới',subject:'',quarter:'Q1-2027',body:''};
+  if(tab==='proposals')Object.assign(x,{wordsCurrent:0,wordsTarget:5000,milestones:[]});
+  data[tab].unshift(x);selected=x.id;$('search').value='';render();persist();$('title').select();
+};
+$('btnDelete').onclick=()=>{
+  const c=current();if(!c||!confirm(`Xoá “${c.title||'mục này'}”?`))return;
+  snapshot(`Trước khi xoá: ${c.title}`);
+  data[tab]=data[tab].filter(x=>x!==c);selected=data[tab][0]?.id;render();persist();
+};
+function addMilestone(){
+  const c=current(),text=$('newMilestone').value.trim();if(!c||!text)return;
+  (c.milestones||=[]).push({text,done:false});$('newMilestone').value='';render();persist();
+}
+$('btnMilestone').onclick=addMilestone;
+$('newMilestone').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)addMilestone()};
+$('milestones').onchange=e=>{current().milestones[e.target.dataset.m].done=e.target.checked;render();persist()};
+$('milestones').onclick=e=>{if(e.target.dataset.del){current().milestones.splice(e.target.dataset.del,1);render();persist()}};
+
+$('btnCheckpoint').onclick=()=>{snapshot('Mốc lưu thủ công');persist();toast('Đã lưu mốc lịch sử')};
+$('btnHistory').onclick=()=>{
+  $('history').innerHTML=data.history.map(h=>`<div class="row between"><div>${esc(h.label)}<div class="meta">${esc(h.at)}</div></div><button data-restore="${esc(h.id)}">Khôi phục</button></div>`).join('')||'<p>Chưa có mốc nào.</p>';
+  $('dlgHistory').showModal();
+};
+$('history').onclick=e=>{
+  const h=data.history.find(x=>x.id===e.target.dataset.restore);if(!h)return;
+  snapshot('Trước khi khôi phục');Object.assign(data,clone(h.snapshot));
+  $('dlgHistory').close();show(true);persist();toast('Đã khôi phục phiên bản');
+};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+// Nhận cả JSON lẫn đoạn "const firebaseConfig = {...}" sao chép từ Console
+function parseCfg(s){
+  s=s.slice(s.indexOf('{'),s.lastIndexOf('}')+1).replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/g,'}');
+  const c=JSON.parse(s);if(!c.apiKey||!c.projectId)throw new Error('thiếu khoá');return c;
+}
+$('btnCfg').onclick=()=>{$('cfg').value=store.get(CFG)||'';$('dlgCfg').showModal()};
+$('btnSaveCfg').onclick=()=>{
+  try{if(!store.set(CFG,JSON.stringify(parseCfg($('cfg').value))))throw 0;location.reload()}
+  catch{alert('Cấu hình chưa đúng. Hãy dán đủ đoạn { ... } có apiKey và projectId.')}
+};
+$('btnClearCfg').onclick=()=>{try{localStorage.removeItem(CFG)}catch{}location.reload()};
+
+$('btnExport').onclick=()=>{$('json').value=JSON.stringify(data,null,2);$('dlgExport').showModal()};
+$('btnDownload').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([$('json').value],{type:'application/json'}));
+  a.download=`scholarflow-${new Date().toISOString().slice(0,10)}.json`;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('btnCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('json').value);toast('Đã sao chép')}
+  catch{$('json').select();toast('Hãy sao chép thủ công phần đã chọn')}
+};
+
+$('btnDemo').onclick=()=>{
+  demo=true;user={uid:'demo-user',name:'Chế độ Cục bộ'};data=loadLocal(user.uid);
+  $('sync').textContent='Cục bộ';show(true);
+};
+$('btnGoogle').onclick=async()=>{
+  if(!fb)return toast('Chưa có Firebase. Hãy bấm “Cấu hình Firebase” hoặc chờ tải xong.');
+  demo=false;
+  try{
+    if(fb.auth.currentUser)await onUser(fb.auth.currentUser);
+    else await fb.signInWithPopup(fb.auth,new fb.GoogleAuthProvider());
+  }catch(e){console.error(e);toast('Không đăng nhập được: '+(e.code||e.message))}
+};
+$('btnLogout').onclick=async()=>{
+  if(!demo&&fb){await Promise.race([flush(),new Promise(r=>setTimeout(r,3000))]);await fb.signOut(fb.auth)}
+  user=data=null;demo=false;show(false);
+};
+async function onUser(u){
+  if(demo)return;
+  if(!u){user=data=null;cloudReady=false;return show(false)}
+  let next=loadLocal(u.uid),upload=false;cloudReady=false;
+  try{
+    const s=await fb.getDoc(ref(u.uid));
+    if(s.exists()&&(s.data().updatedAt||'')>=next.updatedAt)next=clean(s.data());else upload=true;
+    cloudReady=true;$('sync').textContent='Đã kết nối đám mây';
+  }catch(e){console.warn(e);$('sync').textContent='Không đọc được đám mây (chỉ lưu trên máy)'}
+  if(demo||fb.auth.currentUser?.uid!==u.uid)return;
+  user={uid:u.uid,name:u.displayName||u.email||'Người dùng Google'};data=next;
+  show(true);if(upload)flush();
+}
+
+const theme=t=>{document.documentElement.dataset.theme=t;store.set(THEME,t)};
+theme(store.get(THEME)||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('btnTheme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+$('scratch').oninput=e=>{data.scratchpad=e.target.value;persist()};
+
+// Pomodoro tính theo giờ thực nên không trễ khi chuyển tab
+let left=1500,end=0,tick=null;
+const clock=()=>$('clock').textContent=[left/60|0,left%60].map(n=>String(n).padStart(2,'0')).join(':');
+function stop(){clearInterval(tick);tick=null;$('btnPomo').textContent='Chạy'}
+$('btnPomo').onclick=()=>{
+  if(tick)return stop();
+  if(!left)left=1500;
+  end=Date.now()+left*1000;$('btnPomo').textContent='Tạm dừng';
+  tick=setInterval(()=>{left=Math.max(0,Math.round((end-Date.now())/1000));clock();if(!left){stop();toast('Hết phiên Pomodoro!')}},500);
+};
+$('btnReset').onclick=()=>{stop();left=1500;clock()};
+
+const mini=$('mini'),handle=$('handle');let drag=null;
+function place(x,y){
+  Object.assign(mini.style,{left:Math.max(8,Math.min(x,innerWidth-mini.offsetWidth-8))+'px',top:Math.max(8,Math.min(y,innerHeight-mini.offsetHeight-8))+'px',right:'auto',bottom:'auto'});
+}
+handle.onpointerdown=e=>{if(e.target.closest('button'))return;const r=mini.getBoundingClientRect();drag=[e.clientX-r.left,e.clientY-r.top];handle.setPointerCapture(e.pointerId)};
+handle.onpointermove=e=>{if(drag)place(e.clientX-drag[0],e.clientY-drag[1])};
+handle.onpointerup=handle.onpointercancel=()=>drag=null;
+const collapse=on=>{mini.classList.toggle('collapsed',on);$('btnMini').textContent=on?'Mở':'Thu gọn';if(mini.style.top)place(parseFloat(mini.style.left),parseFloat(mini.style.top))};
+$('btnMini').onclick=()=>collapse(!mini.classList.contains('collapsed'));
+if(innerWidth<600)collapse(true);
+
+async function initFirebase(){
+  const raw=store.get(CFG);if(!raw)return;
+  try{
+    const base='https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+    const [app,auth,fs]=await Promise.all(['app','auth','firestore'].map(n=>import(`${base}${n}.js`)));
+    const a=app.initializeApp(parseCfg(raw));
+    fb={...auth,...fs,auth:auth.getAuth(a),db:fs.getFirestore(a)};
+    if(!demo)$('sync').textContent='Firebase sẵn sàng';
+    auth.onAuthStateChanged(fb.auth,onUser);
+  }catch(e){console.error(e);toast('Không tải được Firebase. Bạn vẫn dùng được chế độ Cục bộ.')}
+}
+initFirebase();
+</script>
+</body>
+</html>
